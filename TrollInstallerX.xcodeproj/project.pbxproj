@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		AB42F746E4A20BE8F614D659 /* Activation.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD2F6DE9E1BD4E0C2196E999 /* Activation.swift */; };
 		31083CCE2BBAE668006286CE /* vnode.m in Sources */ = {isa = PBXBuildFile; fileRef = 31083CCD2BBAE668006286CE /* vnode.m */; };
 		3166612D2BAD8465009D22D8 /* TrollInstallerXApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3166612C2BAD8465009D22D8 /* TrollInstallerXApp.swift */; };
 		316661312BAD8466009D22D8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 316661302BAD8466009D22D8 /* Assets.xcassets */; };
@@ -77,6 +78,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		CD2F6DE9E1BD4E0C2196E999 /* Activation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Activation.swift; sourceTree = "<group>"; };
 		31083CCD2BBAE668006286CE /* vnode.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = vnode.m; sourceTree = "<group>"; };
 		31083CCF2BBAE670006286CE /* vnode.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = vnode.h; sourceTree = "<group>"; };
 		316661292BAD8465009D22D8 /* TrollInstallerX.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TrollInstallerX.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -281,6 +283,7 @@
 			isa = PBXGroup;
 			children = (
 				31ABE9822BAD997C003C35E0 /* MainView.swift */,
+				CD2F6DE9E1BD4E0C2196E999 /* Activation.swift */,
 				319CE29A2BB31ABB00189EDE /* SettingsView.swift */,
 				319CE29E2BB31F7300189EDE /* TrollHelperOTAView.swift */,
 				319C8F8D2BB8BAD200E19B34 /* PersistenceHelperView.swift */,
@@ -696,6 +699,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AB42F746E4A20BE8F614D659 /* Activation.swift in Sources */,
 				31083CCE2BBAE668006286CE /* vnode.m in Sources */,
 				31F859EA2BAE008200A74022 /* kfd.m in Sources */,
 				31A6FFF52BB9EA30008F69F8 /* Defaults.swift in Sources */,

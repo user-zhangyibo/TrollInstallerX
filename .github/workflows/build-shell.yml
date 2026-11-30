@@ -1,0 +1,106 @@
+name: build-shell
+
+# 云 Mac 编译「带卡密的外壳」，产物是未签名 IPA，下载回来用证书重签
+# 触发：仓库页面 Actions → build-shell → Run workflow，或 push 到 main
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths-ignore:
+      - '**.md'
+
+jobs:
+  build:
+    # macos-14 = Xcode 15.4，TrollInstallerX 原始工程就是这个年代，兼容性最好
+    runs-on: macos-14
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: 环境信息
+        run: |
+          xcodebuild -version
+          xcode-select -p
+          sw_vers
+
+      - name: 校验关键文件
+        run: |
+          set -e
+          test -d TrollInstallerX.xcodeproj || { echo "::error::缺 TrollInstallerX.xcodeproj"; exit 1; }
+          test -f TrollInstallerX.xcodeproj/xcshareddata/xcschemes/TrollInstallerX.xcscheme \
+            || echo "::warning::没有共享 scheme，将回退用 -target 编译"
+          test -f TrollInstallerX/UI/Activation.swift \
+            || { echo "::error::缺 TrollInstallerX/UI/Activation.swift，卡密层没放进去"; exit 1; }
+          grep -q ActivationGate TrollInstallerX/TrollInstallerXApp.swift \
+            || { echo "::error::入口没包 ActivationGate"; exit 1; }
+          grep -q "Activation.swift in Sources" TrollInstallerX.xcodeproj/project.pbxproj \
+            || { echo "::error::Activation.swift 没登记进工程，先跑 add_swift_file.py"; exit 1; }
+          echo "文件检查通过"
+
+      - name: 列出工程结构
+        run: xcodebuild -list -project TrollInstallerX.xcodeproj
+
+      - name: 编译（去签名）
+        run: |
+          set -o pipefail
+          COMMON=(
+            -project TrollInstallerX.xcodeproj
+            -configuration Release
+            -sdk iphoneos
+            -destination 'generic/platform=iOS'
+            -derivedDataPath build
+            ARCHS=arm64
+            ONLY_ACTIVE_ARCH=NO
+            CODE_SIGN_IDENTITY=""
+            CODE_SIGNING_REQUIRED=NO
+            CODE_SIGNING_ALLOWED=NO
+            DEVELOPMENT_TEAM=""
+            ENABLE_BITCODE=NO
+          )
+
+          echo "== 尝试 1: -scheme TrollInstallerX =="
+          if xcodebuild "${COMMON[@]}" -scheme TrollInstallerX build 2>&1 | tee /tmp/build1.log | tail -80; then
+            echo "scheme 编译成功"
+            exit 0
+          fi
+
+          echo "== 尝试 2: 回退 -target TrollInstallerX =="
+          xcodebuild "${COMMON[@]}" -target TrollInstallerX build 2>&1 | tee /tmp/build2.log | tail -80
+
+      - name: 定位产物
+        run: |
+          set -e
+          ls -la build/Build/Products/Release-iphoneos/ || true
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
+          test -n "$APP" || { echo "::error::没找到 .app 产物"; exit 1; }
+          echo "APP=$APP" >> "$GITHUB_ENV"
+          echo "找到: $APP"
+
+      - name: 打包 ipa
+        run: |
+          set -e
+          mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          cd out && zip -qry ../shell-unsigned.ipa Payload
+          ls -lh ../shell-unsigned.ipa
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: shell-unsigned
+          path: shell-unsigned.ipa
+          retention-days: 7
+
+      - name: 失败时导出日志
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            /tmp/build1.log
+            /tmp/build2.log
+          retention-days: 3
+          if-no-files-found: ignore
