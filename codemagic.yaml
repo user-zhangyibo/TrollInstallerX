@@ -1,0 +1,80 @@
+# Codemagic CI —— 编译「带卡密外壳」的未签名 IPA
+# 产物：shell-unsigned.ipa（下载后到 VPS 上用证书重签）
+#
+# 免费额度：500 分钟/月（macOS M2），一次构建约 4–6 分钟
+
+workflows:
+  ios-unsigned:
+    name: Build unsigned IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+
+    environment:
+      # 固定 Xcode 15.4：TrollInstallerX 是 2024 年的工程，
+      # 用 Xcode 16 / Swift 6 容易踩并发检查的兼容问题
+      xcode: 15.4
+      vars:
+        XCODE_PROJECT: "TrollInstallerX.xcodeproj"
+        XCODE_SCHEME: "TrollInstallerX"
+        BUNDLE_HINT: "com.ota.tool"
+
+    scripts:
+      - name: 环境信息
+        script: |
+          set -e
+          xcodebuild -version
+          xcode-select -p
+          sw_vers
+
+      - name: 校验关键文件
+        script: |
+          set -e
+          test -d "$XCODE_PROJECT" || { echo "缺 $XCODE_PROJECT"; exit 1; }
+          test -f "TrollInstallerX/UI/Activation.swift" \
+            || { echo "缺 TrollInstallerX/UI/Activation.swift，卡密层没放进去"; exit 1; }
+          grep -q ActivationGate "TrollInstallerX/TrollInstallerXApp.swift" \
+            || { echo "入口没包 ActivationGate"; exit 1; }
+          grep -q "Activation.swift in Sources" "$XCODE_PROJECT/project.pbxproj" \
+            || { echo "Activation.swift 没登记进工程"; exit 1; }
+          echo "文件检查通过"
+
+      - name: 列出工程结构
+        script: |
+          xcodebuild -list -project "$XCODE_PROJECT" || true
+
+      - name: 编译（去签名）
+        script: |
+          set -e
+          COMMON="-project $XCODE_PROJECT -configuration Release -sdk iphoneos -destination generic/platform=iOS -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY= CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM= ENABLE_BITCODE=NO"
+
+          echo "== 尝试 1: -scheme =="
+          if xcodebuild $COMMON -scheme "$XCODE_SCHEME" build 2>&1 | tee build1.log | tail -60; then
+            echo "scheme 编译成功"
+          else
+            echo "== 尝试 2: 回退 -target =="
+            xcodebuild $COMMON -target "$XCODE_SCHEME" build 2>&1 | tee build2.log | tail -60
+          fi
+
+      - name: 打包 ipa
+        script: |
+          set -e
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
+          test -n "$APP" || { echo "没找到 .app 产物"; exit 1; }
+          echo "APP=$APP"
+          rm -rf out && mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          cd out && zip -qry "$CM_BUILD_DIR/shell-unsigned.ipa" Payload
+          ls -lh "$CM_BUILD_DIR/shell-unsigned.ipa"
+
+      - name: 签名信息速览
+        script: |
+          set -e
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist" || true
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist" || true
+          echo "（重签时 bundle id 会被替换成 $BUNDLE_HINT）"
+
+    artifacts:
+      - shell-unsigned.ipa
+      - build1.log
+      - build2.log
