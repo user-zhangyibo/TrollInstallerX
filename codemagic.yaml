@@ -13,6 +13,8 @@ workflows:
       # Codemagic 现在最早只提供 Xcode 16.0（15.x 已下线），16.0 是离工程年代最近的
 
       xcode: 16.0
+      groups:
+        - ci-secrets          # 变量组：CM_UPLOAD_KEY_B64（上传用 SSH 私钥）
       vars:
         XCODE_PROJECT: "TrollInstallerX.xcodeproj"
         XCODE_SCHEME: "TrollInstallerX"
@@ -84,6 +86,25 @@ workflows:
           /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist" || true
           /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist" || true
           echo "（重签时 bundle id 会被替换成 $BUNDLE_HINT）"
+
+      - name: 上传到服务器（可选，免下载）
+        script: |
+          set -e
+          if [ -z "${CM_UPLOAD_KEY_B64:-}" ]; then
+            echo "未配置 CM_UPLOAD_KEY_B64，跳过上传。"
+            echo "在 Codemagic → Environment variables → 变量组 ci-secrets 里添加即可。"
+            exit 0
+          fi
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s' "$CM_UPLOAD_KEY_B64" | base64 -d > ~/.ssh/cm_ci
+          chmod 600 ~/.ssh/cm_ci
+          ssh-keyscan -p 22 103.124.106.21 >> ~/.ssh/known_hosts 2>/dev/null || true
+          ssh -i ~/.ssh/cm_ci -p 22 -o StrictHostKeyChecking=yes root@103.124.106.21 "mkdir -p /root/incoming"
+          STAMP=$(date +%Y%m%d-%H%M%S)
+          scp -i ~/.ssh/cm_ci -P 22 -o StrictHostKeyChecking=yes \
+            "$CM_BUILD_DIR/shell-unsigned.ipa" \
+            "root@103.124.106.21:/root/incoming/shell-$STAMP.ipa"
+          echo "已上传到服务器: /root/incoming/shell-$STAMP.ipa"
 
     artifacts:
       - shell-unsigned.ipa
