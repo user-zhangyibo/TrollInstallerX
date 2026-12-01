@@ -12,8 +12,8 @@ on:
 
 jobs:
   build:
-    # macos-14 = Xcode 15.4，TrollInstallerX 原始工程就是这个年代，兼容性最好
-    runs-on: macos-14
+    # macos-13 = Intel / Xcode 15.2（macos-14 在该账号报 arm64-us-default 不支持）
+    runs-on: macos-13
     timeout-minutes: 40
 
     steps:
