@@ -10,9 +10,9 @@ workflows:
     max_build_duration: 60
 
     environment:
-      # 固定 Xcode 15.4：TrollInstallerX 是 2024 年的工程，
-      # 用 Xcode 16 / Swift 6 容易踩并发检查的兼容问题
-      xcode: 15.4
+      # Codemagic 现在最早只提供 Xcode 16.0（15.x 已下线），16.0 是离工程年代最近的
+
+      xcode: 16.0
       vars:
         XCODE_PROJECT: "TrollInstallerX.xcodeproj"
         XCODE_SCHEME: "TrollInstallerX"
