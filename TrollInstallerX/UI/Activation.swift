@@ -76,7 +76,7 @@ enum DeviceInfo {
             UIDevice.current.identifierForVendor?.uuidString ?? UUID().uuidString,
             model(),
             UIDevice.current.systemVersion,
-            String(UIScreen.main.bounds.width),
+            "\(UIScreen.main.bounds.width)",
             TimeZone.current.identifier
         ].joined(separator: "|")
         let hash = SHA256.hash(data: Data(raw.utf8))

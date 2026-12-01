@@ -44,17 +44,28 @@ workflows:
 
       - name: 编译（去签名）
         script: |
-          set -e
+          set -euo pipefail
           COMMON="-project $XCODE_PROJECT -configuration Release -sdk iphoneos -destination generic/platform=iOS -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY= CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM= ENABLE_BITCODE=NO"
 
           echo "== 尝试 1: -scheme =="
-          if xcodebuild $COMMON -scheme "$XCODE_SCHEME" build 2>&1 | tee build1.log | tail -60; then
-            echo "scheme 编译成功"
-          else
+          xcodebuild $COMMON -scheme "$XCODE_SCHEME" build 2>&1 | tee build1.log | tail -60 || {
             echo "== 尝试 2: 回退 -target =="
             xcodebuild $COMMON -target "$XCODE_SCHEME" build 2>&1 | tee build2.log | tail -60
-          fi
+          }
 
+      - name: 校验产物完整性
+        script: |
+          set -e
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
+          test -n "$APP" || { echo "没找到 .app"; exit 1; }
+          if [ ! -f "$APP/TrollInstallerX" ]; then
+            echo "主二进制缺失 —— 构建其实失败了，下面是错误摘要："
+            grep -m 8 'error:' build1.log build2.log 2>/dev/null || true
+            exit 1
+          fi
+          test -f "$APP/TrollStore.tar" || { echo "缺 TrollStore.tar"; exit 1; }
+          echo "产物完整: $APP"
+          ls -lh "$APP" | head -12
       - name: 打包 ipa
         script: |
           set -e
